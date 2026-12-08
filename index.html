@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CS 61A Grade Calculator</title>
+<meta name="claude:search" content="A grade calculator for UC Berkeley CS 61A, Fall 2026, built on the course syllabus's 300-point scale. Students type in exam, quiz, project, homework, lab and discussion scores and see their projected points and letter grade live. The page applies exam recovery and the best-5-of-8 quiz rule with quizzes entered as points, and shows what final exam score each letter grade needs. Blue and gold layout with a large result panel and a cutoff table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact study tool — a student checking where they stand.
+   IDEA: a Berkeley gradebook printout: blue header band, gold marker on a point scale.
+   PICTURE: the live result — huge letter, points, a 150–300 scale with cutoff ticks.
+   COLOUR and TYPE: Berkeley blue #003262 dominant, white ground, California gold accent; Archivo wide for numerals, Inter body.
+   LAYOUT: inputs left in grouped panels, result right (sticky); cutoff table beneath; stacks result-first on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#061727);--ink:light-dark(#0b1f33,#e7eef6);--mute:light-dark(#566a7f,#9db0c4);--line:light-dark(#d9e2ec,#1b3350);--card:light-dark(#f2f6fa,#0b2238);--blue:#003262;--gold:#fdb515;--good:light-dark(#0a7a45,#5ad69a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:Archivo,Inter,sans-serif;font-stretch:112%}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+h2{font-size:20px;margin:0 0 12px;font-weight:700}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+a{color:inherit}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--blue);color:#fff}
+header p{margin:10px 0 0;max-width:62ch;color:#cfdbe8}
+header .tag{display:inline-block;background:var(--gold);color:var(--blue);font-weight:700;font-size:14px;padding:3px 10px;border-radius:4px;margin-bottom:14px}
+</style>
+<header class="band"><div class="wrap">
+  <span class="tag">CS 61A · Fall 2026</span>
+  <h1>Grade calculator</h1>
+  <p>Type in your scores and see where you stand on the 300-point scale. It uses the syllabus rules: exam recovery, your best 5 of 8 quizzes, and no curve.</p>
+</div></header>
+
+<style>
+main .grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.panel{background:var(--card);border-radius:10px;padding:18px 18px 20px;margin-bottom:16px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500}
+label.f span.max{color:var(--mute);font-weight:400}
+input[type=number],select{font:16px Inter,sans-serif;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.check{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:15px}
+.check input{width:20px;height:20px;margin-top:2px;accent-color:var(--blue);flex:none}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.bar label{font-size:14px;font-weight:500}
+.bar select{width:auto}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.sample{font-size:13px;color:var(--mute);margin:0 0 12px}
+</style>
+<main class="band"><div class="wrap grid">
+<section id="inputs">
+  <p class="sample" id="sampleNote">Sample scores are filled in. Replace them with yours or press Clear all. Your entries are kept in this browser.</p>
+  <div class="bar">
+    <label for="blank">Count blank boxes as</label>
+    <select id="blank"><option value="full">full credit (a projection)</option><option value="zero">zero (where I stand now)</option></select>
+    <button id="clear" type="button">Clear all</button>
+  </div>
+
+  <div class="panel"><h2>Exams</h2>
+    <div class="fields">
+      <label class="f">Midterm 1 <span class="max">out of 20</span><input type="number" id="mt1" min="0" max="20" step="0.5" inputmode="decimal"></label>
+      <label class="f">Midterm 2 <span class="max">out of 20</span><input type="number" id="mt2" min="0" max="20" step="0.5" inputmode="decimal"></label>
+      <label class="f">Midterm 3 <span class="max">out of 45</span><input type="number" id="mt3" min="0" max="45" step="0.5" inputmode="decimal"></label>
+      <label class="f">Final <span class="max">out of 75</span><input type="number" id="fin" min="0" max="75" step="0.5" inputmode="decimal"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="rec" checked><span>Apply exam recovery. Each midterm is raised to at least 90% of your final exam percentage. This only applies if you take the final during finals week.</span></label>
+  </div>
+
+  <div class="panel"><h2>Quizzes <span class="muted" style="font-weight:500;font-size:15px">· 2 points each, best 5 of 8 count (10 points)</span></h2>
+    <div class="fields" id="quizzes"></div>
+    <p class="note">Enter each quiz score out of 2 points. The three lowest are dropped.</p>
+  </div>
+
+  <div class="panel"><h2>Coursework</h2>
+    <div class="fields">
+      <label class="f">Projects <span class="max">out of 100 (all four)</span><input type="number" id="proj" min="0" max="100" step="0.5" inputmode="decimal"></label>
+      <label class="f">Homework <span class="max">out of 10</span><input type="number" id="hw" min="0" max="10" step="0.5" inputmode="decimal"></label>
+      <label class="f">Lab <span class="max">out of 10</span><input type="number" id="lab" min="0" max="10" step="1" inputmode="numeric"></label>
+      <label class="f">Discussion <span class="max">out of 10</span><input type="number" id="disc" min="0" max="10" step="1" inputmode="numeric"></label>
+      <label class="f">Extra credit <span class="max">up to 5</span><input type="number" id="ec" min="0" max="5" step="0.5" inputmode="decimal"></label>
+    </div>
+    <p class="note">Lab and discussion: 1 point each attended (and, for lab, completed) session, up to 10. Mega discussion students get full discussion points.</p>
+  </div>
+
+  <div class="panel"><h2>A+ points <span class="muted" style="font-weight:500;font-size:15px">· optional</span></h2>
+    <div class="fields">
+      <label class="f">A+ exam questions solved <span class="max">usually 4, 5 A+ pts each</span><input type="number" id="aq" min="0" max="8" step="1" inputmode="numeric"></label>
+      <label class="f">Contest A+ points <span class="max">any</span><input type="number" id="con" min="0" step="1" inputmode="numeric"></label>
+    </div>
+    <p class="note">An A+ needs at least 305 A+ points. Every regular point counts as one A+ point. Blank boxes here count as zero.</p>
+  </div>
+</section>
+
+<style>
+#result{position:sticky;top:16px}
+.res{background:var(--blue);color:#fff;border-radius:12px;padding:22px 22px 24px}
+.res .top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.letter{font-size:clamp(84px,12vw,132px);line-height:.9;font-weight:900;color:var(--gold)}
+.pts{text-align:right}
+.pts .big{font-size:clamp(34px,4.5vw,46px);font-weight:800;line-height:1}
+.pts .sub{color:#cfdbe8;font-size:14px}
+.next{margin:14px 0 0;font-size:16px;color:#e6eef7}
+.scale{position:relative;height:56px;margin:22px 4px 4px}
+.track{position:absolute;left:0;right:0;top:20px;height:10px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}
+.fill{height:100%;background:var(--gold);width:0;transition:width .35s ease}
+.tick{position:absolute;top:14px;width:2px;height:22px;background:rgba(255,255,255,.55)}
+.tl{position:absolute;top:38px;font-size:13px;transform:translateX(-50%);color:#cfdbe8;white-space:nowrap}
+.brk{margin-top:16px;background:var(--card);border-radius:10px;padding:14px 18px}
+.brk table{width:100%;border-collapse:collapse;font-size:15px}
+.brk td{padding:6px 0;border-bottom:1px solid var(--line)}
+.brk td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.brk tr:last-child td{border:0;font-weight:700}
+.up{color:var(--good);font-size:13px;margin-left:6px}
+.aplus{margin:12px 0 0;font-size:15px}
+@media(max-width:860px){main .grid{grid-template-columns:minmax(0,1fr)}#result{position:static;order:-1}}
+</style>
+<aside id="result" aria-live="polite">
+  <div class="res">
+    <div class="top">
+      <div class="letter num" id="letter">–</div>
+      <div class="pts"><div class="big num" id="total">0</div><div class="sub" id="raw">of 300 points</div></div>
+    </div>
+    <p class="next" id="next"></p>
+    <div class="scale" id="scale"><div class="track"><div class="fill" id="fill"></div></div></div>
+  </div>
+  <div class="brk"><table id="brk"></table><p class="aplus" id="aplus"></p></div>
+</aside>
+</div></main>
+
+<style>
+.cut table{width:100%;max-width:760px;border-collapse:collapse;font-size:16px}
+.cut th{text-align:left;font-size:14px;color:var(--mute);font-weight:500;padding:8px 10px;border-bottom:2px solid var(--blue)}
+.cut td{padding:9px 10px;border-bottom:1px solid var(--line)}
+.cut th:nth-child(n+2),.cut td:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cut tr.me td{background:color-mix(in srgb,var(--gold) 22%,transparent);font-weight:700}
+.ok{color:var(--good)}.no{color:var(--bad)}
+.cut .lede{max-width:70ch;margin:0 0 16px}
+footer{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+</style>
+<section class="band cut" style="padding-top:0"><div class="wrap">
+  <h2 style="font-size:28px">What you need on the final</h2>
+  <p class="lede muted">Each row holds everything else as you entered it and finds the lowest final score that reaches that grade. Exam recovery is included, so a higher final can also lift your midterms. Totals round to the nearest point (0.5 rounds up) before grading.</p>
+  <table class="stack"><thead><tr><th>Grade</th><th>Points needed</th><th>Final points needed (of 75)</th></tr></thead><tbody id="cuts"></tbody></table>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  Rules taken from the <a href="https://cs61a.org/fa26/syllabus/">CS 61A Fall 2026 syllabus</a>. This is an unofficial estimate; your official grade comes from course staff. Not modelled: late project penalties, excused-midterm regression, and integrity penalties.
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const CUT=[["A",285],["A-",270],["B+",255],["B",230],["B-",210],["C+",190],["C",180],["C-",175],["D+",170],["D",165],["D-",160]];
+const SAMPLE={mt1:14,mt2:15.5,mt3:31,fin:"",proj:96,hw:10,lab:10,disc:9,ec:3,q1:2,q2:1.5,q3:2,q4:"",q5:"",q6:"",q7:"",q8:"",aq:"",con:""};
+const KEY="cs61a-fa26-grades-pts",OLD="cs61a-fa26-grades";
+$('quizzes').innerHTML=[...Array(8)].map((_,i)=>`<label class="f">Quiz ${i+1} <span class="max">out of 2</span><input type="number" id="q${i+1}" min="0" max="2" step="0.25" inputmode="decimal"></label>`).join('');
+const IDS=Object.keys(SAMPLE);
+const r1=x=>Math.round(x*10)/10;
+const fmt=x=>Number.isInteger(r1(x))?String(r1(x)):r1(x).toFixed(1);
+const roundG=x=>Math.floor(x+0.5);
+const letterOf=r=>{for(const[l,c]of CUT)if(r>=c)return l;return"F"};
+
+function val(id,max,blankFull){
+  const s=$(id).value.trim();
+  if(s==="")return blankFull?max:0;
+  const n=parseFloat(s);
+  return isNaN(n)?0:Math.max(0,Math.min(max,n));
+}
+
+function calc(finOverride){
+  const full=$('blank').value==="full";
+  const fin=finOverride??val('fin',75,full);
+  const rec=$('rec').checked;
+  const mts=[["mt1",20,"Midterm 1"],["mt2",20,"Midterm 2"],["mt3",45,"Midterm 3"]].map(([id,m,n])=>{
+    const raw=val(id,m,full);const adj=rec?Math.max(raw,0.9*(fin/75)*m):raw;return{n,m,raw,adj};
+  });
+  const qs=[...Array(8)].map((_,i)=>val('q'+(i+1),2,full)).sort((a,b)=>b-a).slice(0,5);
+  const quiz=qs.reduce((a,b)=>a+b,0);
+  const o={fin,mts,quiz,proj:val('proj',100,full),hw:val('hw',10,full),lab:val('lab',10,full),disc:val('disc',10,full),ec:val('ec',5,false)};
+  o.total=mts.reduce((a,x)=>a+x.adj,0)+fin+quiz+o.proj+o.hw+o.lab+o.disc+o.ec;
+  return o;
+}
+
+function needFinal(cut){
+  for(let f=0;f<=75;f+=0.25)if(roundG(calc(f).total)>=cut)return f;
+  return null;
+}
+
+const LO=150,HI=305,pos=p=>Math.max(0,Math.min(100,(p-LO)/(HI-LO)*100));
+const LABELED=new Set(["A","A-","B+","B","B-","C+","D-"]);
+$('scale').insertAdjacentHTML('beforeend',CUT.map(([l,c])=>`<div class="tick" style="left:${pos(c)}%"></div>`+(LABELED.has(l)?`<div class="tl" style="left:${pos(c)}%">${l}</div>`:"")).join(''));
+
+function render(){
+  const o=calc();
+  const r=roundG(o.total);
+  const L=letterOf(r);
+  $('letter').textContent=L;
+  $('total').textContent=fmt(o.total);
+  $('raw').textContent=`of 300 points · rounds to ${r}`;
+  const up=CUT.filter(([,c])=>c>r).pop();
+  $('next').textContent=up?`${up[1]-r} more point${up[1]-r===1?"":"s"} to reach ${up[0]} (${up[1]}).`:"You're at the top bin. Nice.";
+  $('fill').style.width=pos(o.total)+"%";
+
+  const rows=o.mts.map(x=>[x.n,x.adj,x.m,x.adj-x.raw]);
+  rows.push(["Final",o.fin,75,0],["Quizzes (best 5)",o.quiz,10,0],["Projects",o.proj,100,0],["Homework",o.hw,10,0],["Lab",o.lab,10,0],["Discussion",o.disc,10,0],["Extra credit",o.ec,5,0]);
+  $('brk').innerHTML=rows.map(([n,v,m,g])=>`<tr><td>${n}${g>0.05?`<span class="up">+${fmt(g)} recovered</span>`:""}</td><td>${fmt(v)} / ${m}</td></tr>`).join('')+`<tr><td>Total</td><td>${fmt(o.total)} / 300</td></tr>`;
+
+  const ap=o.total+val('aq',99,false)*5+val('con',9999,false);
+  $('aplus').innerHTML=`A+ points: <b>${fmt(ap)}</b> / 305 ${ap>=305?'<span class="ok">· meets the A+ bar</span>':`<span class="muted">· ${fmt(305-ap)} short</span>`}`;
+
+  $('cuts').innerHTML=CUT.map(([l,c])=>{
+    const f=needFinal(c);
+    const cell=f===null?`<span class="no">Out of reach</span>`:f===0?`<span class="ok">Locked in</span>`:`${fmt(f)} points`;
+    return`<tr class="${l===L?"me":""}"><td>${l}</td><td>${c}</td><td>${cell}</td></tr>`;
+  }).join('');
+
+  try{const d={blank:$('blank').value,rec:$('rec').checked};IDS.forEach(id=>d[id]=$(id).value);localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}
+}
+
+let saved=null;
+try{saved=JSON.parse(localStorage.getItem(KEY)||"null");if(!saved){const o=JSON.parse(localStorage.getItem(OLD)||"null");if(o){for(let i=1;i<=8;i++){const v=parseFloat(o["q"+i]);o["q"+i]=isNaN(v)?"":String(Math.round(v/50*100)/100)}saved=o}}}catch(e){}
+const init=saved||SAMPLE;
+IDS.forEach(id=>{$(id).value=init[id]??""});
+if(saved){$('blank').value=saved.blank==="zero"?"zero":"full";$('rec').checked=saved.rec!==false;$('sampleNote').textContent="Your last entries are restored from this browser."}
+
+document.addEventListener('input',e=>{if(e.target.matches('input,select'))render()});
+document.addEventListener('change',e=>{if(e.target.matches('input,select'))render()});
+$('clear').addEventListener('click',()=>{IDS.forEach(id=>$(id).value="");$('sampleNote').textContent="All boxes cleared.";render()});
+render();
+}
+</script>
+</body>
+</html>
